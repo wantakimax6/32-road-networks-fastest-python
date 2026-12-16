@@ -17,6 +17,15 @@ Speed choices (CPU time is the score):
     zero-length-road maps), a bucket queue keyed by distance replaces
     the heap: nodes sharing a distance settle together and the heap
     only ever holds distinct distances.
+  * Settling a node overwrites its distance with -1.  Distances are
+    never negative, so no later road can "improve" a settled node,
+    and a duplicate entry for it (a repeated hub, an equal-distance
+    heap entry) fails the stale-entry check instead of counting the
+    node twice or relaxing its roads again.
+  * Both searches stop as soon as every node has settled instead of
+    draining the queue: on dense maps and chains most of what is left
+    in the heap at that point is stale entries for nodes whose final
+    distance was found long before, and popping them is pure waste.
 """
 
 import os
@@ -46,9 +55,11 @@ for _ in range(_nums[0]):
     _hubs = _nums[_pos:_pos + _s]
     _pos += _s
 
-    if _s == _n:
+    if _s == _n and len(set(_hubs)) == _n:
         # Every node is a hub: all reachable at distance 0, and the
-        # roads never need to be looked at.
+        # roads never need to be looked at.  (The set check keeps the
+        # shortcut honest if a hub were ever listed twice; it only
+        # runs when S == N, so it costs nothing on ordinary maps.)
         _pos += 3 * _m
         _lines.append("%d 0" % _n)
         continue
@@ -76,17 +87,18 @@ for _ in range(_nums[0]):
             _dist[_h] = 0
         _buckets = {0: list(_hubs)}
         _keys = [0]
-        while _keys:
+        while _keys and _count < _n:
             _d = heappop(_keys)
             _bucket = _buckets.get(_d)
             if _bucket is None:
                 continue
             _i = 0
-            while _i < len(_bucket):
+            while _i < len(_bucket) and _count < _n:
                 _u = _bucket[_i]
                 _i += 1
                 if _dist[_u] != _d:
                     continue
+                _dist[_u] = -1
                 _count += 1
                 _total += _d
                 for _e in _adj[_u]:
@@ -107,12 +119,13 @@ for _ in range(_nums[0]):
             _dist[_h] = 0
             _heap.append(_h)
         _heap.sort()
-        while _heap:
+        while _heap and _count < _n:
             _x = heappop(_heap)
             _d = _x >> 13
             _u = _x & 8191
             if _d != _dist[_u]:
                 continue
+            _dist[_u] = -1
             _count += 1
             _total += _d
             for _e in _adj[_u]:

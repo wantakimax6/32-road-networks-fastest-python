@@ -15,6 +15,7 @@ One multi-source Dijkstra per map, seeded with all hubs at distance 0, tuned for
 - **Packed heap entries** — `(distance << 13) | node`, so the C heap compares plain ints instead of tuples. Importing `_heapq` directly also skips compiling `heapq.py` on every run.
 - **Bucket queue for short roads** — when every weight in a map is at most 16 (for example the zero-length-road maps), a dict of distance buckets replaces the heap, so nodes sharing a distance settle together.
 - **All-hubs shortcut** — a map where every node is a hub answers `N 0` without touching its roads.
+- **Early exit + settled sentinel** — settling a node overwrites its distance with `-1`, so duplicate or equal-distance queue entries fail the stale check instead of counting a node twice, and both searches stop the moment every node has settled rather than draining a heap full of stale entries (the common case on dense maps and chains).
 
 The program reads the single file in `/input` and writes `/output/<id>.out`, as the grader expects; with no `/input` it falls back to stdin/stdout so the public sample can be run by hand:
 
